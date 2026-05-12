@@ -21,12 +21,19 @@
                 padding: 0 !important;
                 margin: 0 !important;
                 width: 100% !important;
+                position: absolute;
+                top: 0;
+                left: 0;
             }
             body { background: white !important; }
+            @page {
+                size: auto;
+                margin: 10mm;
+            }
         }
 
         .canvas-container {
-            touch-action: none; /* Penting untuk mobile agar tidak scroll saat tanda tangan */
+            touch-action: none;
             background-color: #f8fafc;
             border: 2px dashed #cbd5e1;
             border-radius: 0.75rem;
@@ -139,7 +146,7 @@
             <!-- Tanda Tangan Digital -->
             <div class="bg-white rounded-2xl shadow-sm border border-slate-200 overflow-hidden">
                 <div class="bg-slate-50 p-4 border-b border-slate-200">
-                    <h2 class="font-semibold text-slate-700">Tanda Tangan Digital (Coret di bawah)</h2>
+                    <h2 class="font-semibold text-slate-700">Tanda Tangan Digital</h2>
                 </div>
                 <div class="p-4 space-y-6">
                     <div>
@@ -234,7 +241,7 @@
             <!-- Controls -->
             <div class="mt-8 flex flex-col sm:flex-row gap-3 no-print">
                 <button onclick="setView('input')" class="flex-1 bg-slate-200 hover:bg-slate-300 text-slate-700 py-3 rounded-xl font-bold">Edit Data</button>
-                <button onclick="window.print()" class="flex-1 bg-blue-700 hover:bg-blue-800 text-white py-3 rounded-xl font-bold">Simpan PDF / Cetak</button>
+                <button onclick="handleSavePDF()" class="flex-1 bg-blue-700 hover:bg-blue-800 text-white py-3 rounded-xl font-bold">Simpan PDF</button>
                 <button onclick="shareWA()" class="flex-1 bg-green-600 hover:bg-green-700 text-white py-3 rounded-xl font-bold">Kirim WA</button>
             </div>
         </div>
@@ -262,34 +269,25 @@
 
         function setupCanvas(canvas) {
             const ctx = canvas.getContext('2d');
-            
-            // Atur ukuran sesuai elemen CSS
             function resize() {
                 const ratio = Math.max(window.devicePixelRatio || 1, 1);
                 canvas.width = canvas.offsetWidth * ratio;
                 canvas.height = canvas.offsetHeight * ratio;
                 ctx.scale(ratio, ratio);
-                
-                // Set gaya garis kembali setelah resize
                 ctx.lineWidth = 2;
                 ctx.lineCap = 'round';
                 ctx.lineJoin = 'round';
                 ctx.strokeStyle = '#000000';
             }
-            
             resize();
             window.addEventListener('resize', resize);
-            
             let drawing = false;
 
             function getMousePos(evt) {
                 const rect = canvas.getBoundingClientRect();
                 const clientX = evt.touches ? evt.touches[0].clientX : evt.clientX;
                 const clientY = evt.touches ? evt.touches[0].clientY : evt.clientY;
-                return {
-                    x: clientX - rect.left,
-                    y: clientY - rect.top
-                };
+                return { x: clientX - rect.left, y: clientY - rect.top };
             }
 
             function startDraw(e) {
@@ -297,7 +295,6 @@
                 const pos = getMousePos(e);
                 ctx.beginPath();
                 ctx.moveTo(pos.x, pos.y);
-                // Cegah scroll saat menyentuh kanvas di mobile
                 if (e.touches) e.preventDefault();
             }
 
@@ -309,17 +306,12 @@
                 if (e.touches) e.preventDefault();
             }
 
-            function stopDraw() {
-                drawing = false;
-            }
+            function stopDraw() { drawing = false; }
 
-            // Mouse Events
             canvas.addEventListener('mousedown', startDraw);
             canvas.addEventListener('mousemove', moveDraw);
             canvas.addEventListener('mouseup', stopDraw);
             canvas.addEventListener('mouseleave', stopDraw);
-
-            // Touch Events (HP)
             canvas.addEventListener('touchstart', startDraw, { passive: false });
             canvas.addEventListener('touchmove', moveDraw, { passive: false });
             canvas.addEventListener('touchend', stopDraw);
@@ -369,11 +361,9 @@
         function updateCalculations() {
             const pokok = parseFloat(document.getElementById('input-pokok').value) || 0;
             const bungaPersen = parseFloat(document.getElementById('input-bunga').value) || 0;
-            
             state.bungaRp = (bungaPersen / 100) * pokok;
             state.total = pokok + state.bungaRp;
             state.angsuran = state.total / (currentTipe === 'angsuran' ? currentTenor : 1);
-
             document.getElementById('text-total').innerText = formatIDR(state.total);
             document.getElementById('text-angsuran').innerText = formatIDR(state.angsuran);
         }
@@ -406,7 +396,6 @@
                 return;
             }
 
-            // Update Preview Text
             document.getElementById('prev-tanggal').innerText = state.tanggal || '-';
             document.getElementById('prev-nama').innerText = ": " + (state.nama || '-');
             document.getElementById('prev-nik').innerText = ": " + (state.nik || '-');
@@ -423,11 +412,20 @@
                 `PEMINJAM bersedia melunasi pinjaman dengan sistem <strong>TEMPOAN (1 bulan bayar lunas)</strong> sebesar <strong>${formatIDR(state.total)}</strong> di akhir periode.`;
             document.getElementById('prev-ketentuan').innerHTML = ket;
 
-            // Capture Signatures
             document.getElementById('img-sig-peminjam').src = canvasP.toDataURL();
             document.getElementById('img-sig-petugas').src = canvasT.toDataURL();
 
             setView('preview');
+        }
+
+        function handleSavePDF() {
+            // Memberikan nama file otomatis saat dialog print muncul (hanya pada browser tertentu)
+            document.title = `Surat_Perjanjian_${state.nama.replace(/\s+/g, '_')}_${state.tanggal}`;
+            window.print();
+            // Kembalikan judul asli
+            setTimeout(() => {
+                document.title = "Koperasi Abadi Lestari Mandiri";
+            }, 1000);
         }
 
         function shareWA() {
